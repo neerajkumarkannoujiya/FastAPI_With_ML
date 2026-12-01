@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_validator
 from typing import Literal, Annotated
 import pickle
 import pandas as pd
@@ -9,18 +9,15 @@ import pandas as pd
 with open('model.pkl', 'rb') as f:
     model = pickle.load(f)
 
+MODEL_VERSION = "1.0.0"
+
+
 app = FastAPI()
 
 tier_1_cities = ["Mumbai", "Delhi", "Bangalore", "Chennai", "Kolkata", "Hyderabad", "Pune"]
 tier_2_cities = [
     "Jaipur", "Chandigarh", "Indore", "Lucknow", "Patna", "Ranchi", "Visakhapatnam", "Coimbatore",
-    "Bhopal", "Nagpur", "Vadodara", "Surat", "Rajkot", "Jodhpur", "Raipur", "Amritsar", "Varanasi",
-    "Agra", "Dehradun", "Mysore", "Jabalpur", "Guwahati", "Thiruvananthapuram", "Ludhiana", "Nashik",
-    "Allahabad", "Udaipur", "Aurangabad", "Hubli", "Belgaum", "Salem", "Vijayawada", "Tiruchirappalli",
-    "Bhavnagar", "Gwalior", "Dhanbad", "Bareilly", "Aligarh", "Gaya", "Kozhikode", "Warangal",
-    "Kolhapur", "Bilaspur", "Jalandhar", "Noida", "Guntur", "Asansol", "Siliguri"
-]
-
+    "Bhopal", "Nagpur", "Vadodara", "Surat"]
 # pydantic model to validate incoming data
 class UserInput(BaseModel):
 
@@ -32,6 +29,13 @@ class UserInput(BaseModel):
     city: Annotated[str, Field(..., description='The city that the user belongs to')]
     occupation: Annotated[Literal['retired', 'freelancer', 'student', 'government_job',
        'business_owner', 'unemployed', 'private_job'], Field(..., description='Occupation of the user')]
+    
+    @field_validator('city')
+    @classmethod
+    def normalize_city(cls, v:str) -> str:
+        v = v.strip().title()
+        return v
+    
     
     @computed_field
     @property
@@ -68,6 +72,24 @@ class UserInput(BaseModel):
             return 2
         else:
             return 3
+
+
+@app.get("/")
+def home():
+    return {
+        "message" : "This is the Insurance Prediction API"
+    }
+
+@app.get("/health")
+def health_check():
+    return {
+        "status" : "OK",
+        "version" : MODEL_VERSION,
+        "model_loded" : model is not None
+    }
+
+
+
 
 @app.post('/predict')
 def predict_premium(data: UserInput):
